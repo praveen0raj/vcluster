@@ -35,7 +35,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/apimachinery/pkg/runtime/serializer/protobuf"
-	apinet "k8s.io/apimachinery/pkg/util/net"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"k8s.io/klog/v2"
@@ -139,7 +138,7 @@ func (o *RestoreClient) Run(ctx context.Context) (retErr error) {
 			return fmt.Errorf("parse vCluster config: %w", err)
 		}
 		// Standalone places config at a different path than container deployments.
-		vConfig, err = config.ParseConfig(constants.StandaloneDefaultConfigPath, os.Getenv("VCLUSTER_NAME"), nil)
+		vConfig, err = config.ParseConfig(o.Snapshot.ConfigPath, os.Getenv("VCLUSTER_NAME"), nil)
 		if err != nil {
 			return fmt.Errorf("parse standalone vCluster config: %w", err)
 		}
@@ -163,11 +162,7 @@ func (o *RestoreClient) Run(ctx context.Context) (retErr error) {
 		// Embedded etcd requires VCLUSTER_STANDALONE_IP_ADDRESS to identify the local peer.
 		if vConfig.BackingStoreType() == vclusterconfig.StoreTypeEmbeddedEtcd {
 			if _, ok := os.LookupEnv(constants.VClusterStandaloneIPAddressEnvVar); !ok {
-				hostIP, err := apinet.ChooseHostInterface()
-				if err != nil {
-					return fmt.Errorf("determine host IP for embedded etcd peer (set %s to override): %w", constants.VClusterStandaloneIPAddressEnvVar, err)
-				}
-				os.Setenv(constants.VClusterStandaloneIPAddressEnvVar, hostIP.String())
+				return fmt.Errorf("could not determine the IP address for the embedded etcd peer")
 			}
 		}
 	}

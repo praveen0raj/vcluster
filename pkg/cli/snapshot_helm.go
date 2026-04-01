@@ -12,7 +12,6 @@ import (
 	"github.com/loft-sh/vcluster/pkg/cli/find"
 	"github.com/loft-sh/vcluster/pkg/cli/flags"
 	vclusterconfig "github.com/loft-sh/vcluster/pkg/config"
-	"github.com/loft-sh/vcluster/pkg/constants"
 	"github.com/loft-sh/vcluster/pkg/helm"
 	"github.com/loft-sh/vcluster/pkg/snapshot"
 	"github.com/loft-sh/vcluster/pkg/snapshot/pod"
@@ -135,6 +134,10 @@ func initSnapshotCommand(
 		}
 	}
 
+	if vCluster.IsStandalone {
+		snapshotOptions.ConfigPath = vCluster.VClusterConfigPath
+	}
+
 	// build kubernetes client
 	restClient, err := vCluster.ClientFactory.ClientConfig()
 	if err != nil {
@@ -187,7 +190,7 @@ func getVClusterConfig(ctx context.Context, vCluster *find.VCluster, kubeClient 
 		}
 	} else if vCluster.IsStandalone {
 		// Standalone config lives on disk, not in a Kubernetes Secret.
-		vClusterConfig, err = vclusterconfig.ParseConfig(constants.StandaloneDefaultConfigPath, vCluster.Name, nil)
+		vClusterConfig, err = vclusterconfig.ParseConfig(vCluster.VClusterConfigPath, vCluster.Name, nil)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse standalone vcluster config: %w", err)
 		}

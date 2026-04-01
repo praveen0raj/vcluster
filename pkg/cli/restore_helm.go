@@ -21,7 +21,6 @@ import (
 	"github.com/loft-sh/vcluster/pkg/snapshot/pod"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	apinet "k8s.io/apimachinery/pkg/util/net"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 )
@@ -51,7 +50,7 @@ func restoreVCluster(ctx context.Context, kubeClient *kubernetes.Clientset, rest
 	}
 
 	if vCluster.IsStandalone {
-		return restoreStandaloneVCluster(vCluster, snapshotOpts, cmdArgs, log)
+		return restoreStandaloneVCluster(ctx, vCluster, snapshotOpts, cmdArgs, log)
 	}
 
 	// pause vCluster
@@ -79,8 +78,8 @@ func restoreVCluster(ctx context.Context, kubeClient *kubernetes.Clientset, rest
 // directly to perform the restore, and restarts the service. The CLI must run on the
 // same host as the standalone installation because it needs filesystem access to the
 // binary and config.
-func restoreStandaloneVCluster(vCluster *find.VCluster, snapshotOpts *snapshot.Options, cmdArgs []string, log log.Logger) error {
-	vClusterConfig, err := vclusterconfig.ParseConfig(constants.StandaloneDefaultConfigPath, vCluster.Name, nil)
+func restoreStandaloneVCluster(ctx context.Context, vCluster *find.VCluster, snapshotOpts *snapshot.Options, cmdArgs []string, log log.Logger) error {
+	vClusterConfig, err := vclusterconfig.ParseConfig(vCluster.VClusterConfigPath, vCluster.Name, nil)
 	if err != nil {
 		return fmt.Errorf("parse standalone config: %w", err)
 	}
@@ -90,7 +89,7 @@ func restoreStandaloneVCluster(vCluster *find.VCluster, snapshotOpts *snapshot.O
 		return err
 	}
 
-	if err := pro.CheckStandaloneHA(vClusterConfig); err != nil {
+	if err := pro.CheckStandaloneHA(ctx, vClusterConfig); err != nil {
 		return err
 	}
 
@@ -178,11 +177,7 @@ func runRestoreBinary(vClusterConfig *vclusterconfig.VirtualClusterConfig, snaps
 	// without Internet connection.
 	if vClusterConfig.BackingStoreType() == config.StoreTypeEmbeddedEtcd {
 		if _, ok := os.LookupEnv(constants.VClusterStandaloneIPAddressEnvVar); !ok {
-			hostIP, err := apinet.ChooseHostInterface()
-			if err != nil {
-				return fmt.Errorf("determine host IP for embedded etcd peer (set %s to override): %w", constants.VClusterStandaloneIPAddressEnvVar, err)
-			}
-			env = append(env, constants.VClusterStandaloneIPAddressEnvVar+"="+hostIP.String())
+			return fmt.Errorf("could not determine the IP address for the embedded etcd peer")
 		}
 	}
 

@@ -54,6 +54,7 @@ type VCluster struct {
 	Context                string
 	Version                string
 	IsStandalone           bool
+	VClusterConfigPath     string
 }
 
 type Status string
@@ -754,14 +755,21 @@ func getStandaloneVCluster(ctx context.Context, kubeClient kube.Interface, kubeC
 		status = StatusRunning
 	}
 
+	// 6. vClusterConfigPath: extract from systemd unit file or use default path if not set.
+	configPath := constants.StandaloneDefaultConfigPath
+	if confDir := parseEnvFromSystemdUnit(unitData, "CONF_DIR"); confDir != "" {
+		configPath = confDir + "/vcluster.yaml"
+	}
+
 	return &VCluster{
-		Name:          name,
-		Namespace:     constants.StandaloneSnapshotNamespace,
-		ClientFactory: kubeClientConfig,
-		Created:       svc.CreationTimestamp,
-		Version:       version,
-		Status:        status,
-		IsStandalone:  true,
+		Name:               name,
+		Namespace:          constants.StandaloneSnapshotNamespace,
+		ClientFactory:      kubeClientConfig,
+		Created:            svc.CreationTimestamp,
+		Version:            version,
+		Status:             status,
+		IsStandalone:       true,
+		VClusterConfigPath: configPath,
 	}, nil
 }
 
